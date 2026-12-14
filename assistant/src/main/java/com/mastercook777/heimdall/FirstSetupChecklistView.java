@@ -58,8 +58,9 @@ final class FirstSetupChecklistView extends LinearLayout {
 
     void refresh(boolean profileCreated, boolean basicTouchReady,
                  boolean shizukuReady, ThorDirectController.State directState) {
+        boolean thorSupported = ThorDirectController.isSupported();
         boolean advancedControlsReady = shizukuReady
-                || directState == ThorDirectController.State.READY;
+                || (thorSupported && directState == ThorDirectController.State.READY);
         renderStatus(profileStatus, profileCreated,
                 R.string.first_setup_status_profile_created,
                 R.string.first_setup_status_profile_pending);
@@ -73,16 +74,17 @@ final class FirstSetupChecklistView extends LinearLayout {
                 ? R.string.first_setup_manage : R.string.first_setup_enable_open);
         if (advancedControlsReady) {
             advancedControlsAction.setText(R.string.first_setup_manage);
-        } else if (directState == ThorDirectController.State.DISABLED) {
+        } else if (thorSupported && directState == ThorDirectController.State.DISABLED) {
             advancedControlsAction.setText(R.string.first_setup_enable_thor_direct);
-        } else if (directState == ThorDirectController.State.STARTING) {
+        } else if (thorSupported && directState == ThorDirectController.State.STARTING) {
             advancedControlsAction.setText(R.string.thor_direct_starting);
-        } else if (directState == ThorDirectController.State.UNAVAILABLE) {
+        } else if (thorSupported && directState == ThorDirectController.State.UNAVAILABLE) {
             advancedControlsAction.setText(R.string.first_setup_connection_options);
         } else {
             advancedControlsAction.setText(R.string.first_setup_set_up_shizuku);
         }
         advancedControlsAction.setEnabled(advancedControlsReady
+                || !thorSupported
                 || directState != ThorDirectController.State.STARTING);
     }
 

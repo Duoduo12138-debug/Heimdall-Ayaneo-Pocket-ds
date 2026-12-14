@@ -24,6 +24,9 @@ import java.util.concurrent.TimeUnit;
 /** Low-frequency, ordinary-app hardware sampling for the passive Grid monitor. */
 final class HardwareMonitorSampler {
     static final String CPU_SENSOR_TYPE = "cpu-0-1";
+    static final String[] CPU_SENSOR_PRIORITY = {
+            "cpu-1-0", "cpuss-0", "cpu-0-1", "cpu-0-0"
+    };
     static final long SAMPLE_INTERVAL_MS = 2_000L;
 
     private static final File THERMAL_ROOT = new File("/sys/class/thermal");
@@ -176,15 +179,26 @@ final class HardwareMonitorSampler {
                 && file.getName().startsWith("thermal_zone"));
         if (zones == null) return null;
         Arrays.sort(zones, Comparator.comparing(File::getName));
-        File match = null;
+        File[] candidates = new File[CPU_SENSOR_PRIORITY.length];
         for (File zone : zones) {
             String type = readSingleLine(new File(zone, "type"));
-            if (!CPU_SENSOR_TYPE.equals(type)) continue;
-            File temperature = new File(zone, "temp");
-            if (match != null) return null;
-            match = temperature;
+            if (type == null) continue;
+            for (int i = 0; i < CPU_SENSOR_PRIORITY.length; i++) {
+                if (candidates[i] == null && CPU_SENSOR_PRIORITY[i].equals(type)) {
+                    File temperature = new File(zone, "temp");
+                    if (temperature.isFile()) {
+                        candidates[i] = temperature;
+                    }
+                    break;
+                }
+            }
         }
-        return match;
+        for (File candidate : candidates) {
+            if (candidate != null) {
+                return candidate;
+            }
+        }
+        return null;
     }
 
     static Float readTemperatureCelsius(File source) {

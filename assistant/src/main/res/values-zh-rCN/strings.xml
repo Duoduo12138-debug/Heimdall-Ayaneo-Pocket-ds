@@ -8,11 +8,11 @@
     <string name="touch_virtual_mouse_full_gesture_area">\u5b8c\u6574\u624b\u52bf\u89e6\u63a7\u533a</string>
     <string name="touch_virtual_mouse_full_gesture_area_help">\u9690\u85cf\u4e0b\u65b9\u5de6\u53f3\u952e\uff0c\u5c06\u6574\u4e2a\u89e6\u63a7\u677f\u7528\u4e8e\u79fb\u52a8\u548c\u624b\u52bf\u3002</string>
     <string name="touch_virtual_mouse_help">\u5355\u6307\u8f7b\u89e6\u53d1\u9001\u5de6\u952e\u70b9\u51fb\uff1b\u8fde\u7eed\u8f7b\u89e6\u4e24\u6b21\u8fdb\u884c\u53cc\u51fb\uff1b\u53cc\u51fb\u540e\u62d6\u52a8\u53ef\u6309\u4f4f\u5de6\u952e\uff1b\u53cc\u6307\u8f7b\u89e6\u53d1\u9001\u53f3\u952e\u70b9\u51fb\uff1b\u53cc\u6307\u7eb5\u5411\u6ed1\u52a8\u6eda\u8f6e\u3002\u4e0a\u5c4f\u5ba2\u6237\u7aef\u9700\u4fdd\u6301\u7126\u70b9\u5e76\u652f\u6301\u76f8\u5bf9\u9f20\u6807\u8f93\u5165\u3002</string>
-    <string name="virtual_mouse_unavailable">请先启动 Thor Direct 或授权 Shizuku，再使用虚拟鼠标。</string>
-    <string name="virtual_keyboard_unavailable">请先启动 Thor Direct 或授权 Shizuku，再使用键盘映射。</string>
+    <string name="virtual_mouse_unavailable">请先启动并授权 Shizuku，再使用虚拟鼠标。</string>
+    <string name="virtual_keyboard_unavailable">请先启动并授权 Shizuku，再使用键盘映射。</string>
     <string name="virtual_mouse_entry_hint">\u5355\u6307\u79fb\u52a8 \u00b7 \u53cc\u6307\u6eda\u52a8</string>
     <string name="virtual_mouse_movement_only_entry_hint">\u4ec5\u79fb\u52a8 \u00b7 \u9f20\u6807\u6309\u952e\u548c\u6eda\u8f6e\u5df2\u5173\u95ed</string>
-    <string name="app_name">Heimdall</string>
+    <string name="app_name">Heimdall PocketDS</string>
     <string name="startup_readiness_brand">HEIMDALL</string>
     <string name="startup_readiness_title">\u6b63\u5728\u51c6\u5907\u63a7\u5236\u529f\u80fd</string>
     <string name="startup_readiness_checking">\u6b63\u5728\u68c0\u67e5\u670d\u52a1\u5e76\u51c6\u5907\u8f93\u5165\u63a7\u5236</string>
@@ -62,7 +62,7 @@
     <string name="settings_category_getting_started">\u521d\u59cb\u8bbe\u7f6e</string>
     <string name="settings_category_profile_center">Profile \u4e2d\u5fc3</string>
     <string name="settings_summary_getting_started">\u968f\u65f6\u67e5\u770b\u53ef\u9009\u7684\u521d\u59cb\u8bbe\u7f6e\u6e05\u5355\u3002</string>
-    <string name="accessibility_service_name">Heimdall 输入桥接</string>
+    <string name="accessibility_service_name">Heimdall PocketDS 基础触控服务</string>
     <string name="accessibility_service_description">允许 Heimdall 执行已配置的点击、滑动和手柄宏。</string>
     <string name="settings_language">语言</string>
     <string name="settings_language_help">选择 Heimdall 全局使用的语言，切换后立即生效。</string>
@@ -175,7 +175,8 @@
     <string name="quick_media_permission_title">\u542f\u7528\u5a92\u4f53\u63a7\u5236</string>
     <string name="quick_media_restricted_title">\u5141\u8bb8\u53d7\u9650\u5236\u7684\u8bbe\u7f6e</string>
     <string name="quick_media_permission_explain">\u4e3a\u8bc6\u522b\u5f53\u524d\u64ad\u653e\u5668\uff0cHeimdall \u9700\u8981\u7cfb\u7edf\u7684\u901a\u77e5\u4f7f\u7528\u6743\uff0c\u4e0d\u4f1a\u8bfb\u53d6\u901a\u77e5\u5185\u5bb9\u3002\u8bf7\u5728\u7cfb\u7edf\u9875\u9762\u5c1d\u8bd5\u5f00\u542f\uff1b\u5982\u679c\u88ab\u62e6\u622a\uff0c\u8fd4\u56de\u8fd9\u91cc\u7ee7\u7eed\u3002</string>
-    <string name="quick_media_restricted_step">\u7cfb\u7edf\u63d0\u793a\u201c\u53d7\u9650\u5236\u7684\u8bbe\u7f6e\u201d\u540e\uff0c\u8bf7\u4ece\u4e0a\u5c4f\u684c\u9762\u957f\u6309 Heimdall \u56fe\u6807\uff0c\u6253\u5f00\u201c\u5e94\u7528\u4fe1\u606f\u201d\uff0c\u5728\u53f3\u4e0a\u89d2\u83dc\u5355\u9009\u62e9\u201c\u5141\u8bb8\u53d7\u9650\u5236\u7684\u8bbe\u7f6e\u201d\u3002\u6b64\u9009\u9879\u53ef\u80fd\u53ea\u5728\u9996\u6b21\u6388\u6743\u88ab\u62e6\u622a\u540e\u51fa\u73b0\u3002\u5b8c\u6210\u540e\u8fd4\u56de\u4e0b\u5c4f\uff0c\u70b9\u201c\u91cd\u8bd5\u6388\u6743\u201d\u3002</string>
+    <string name="quick_media_restricted_step">如果系统提示“受限制的设置”，请点击下方“打开应用信息”，在右上角菜单中选择“允许受限制的设置”（首次被拦截后才会出现），完成后返回并点击“重试授权”。</string>
+    <string name="quick_media_open_app_info">打开应用信息</string>
     <string name="quick_media_retry_access">\u91cd\u8bd5\u6388\u6743</string>
     <string name="quick_media_settings_unavailable">\u65e0\u6cd5\u6253\u5f00\u7cfb\u7edf\u8bbe\u7f6e\uff0c\u8bf7\u624b\u52a8\u67e5\u627e Heimdall \u7684\u901a\u77e5\u4f7f\u7528\u6743\u3002</string>
     <string name="quick_media_open_settings">\u6253\u5f00\u5a92\u4f53\u6388\u6743</string>

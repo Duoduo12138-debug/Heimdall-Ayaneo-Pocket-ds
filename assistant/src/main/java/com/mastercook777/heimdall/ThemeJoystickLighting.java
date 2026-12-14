@@ -19,9 +19,7 @@ final class ThemeJoystickLighting {
     }
 
     static boolean isEnabled(Context context) {
-        return context.getApplicationContext()
-                .getSharedPreferences(PREFS, Context.MODE_PRIVATE)
-                .getBoolean(KEY_MATCH_THEME, false);
+        return false;
     }
 
     static int getBrightnessPercent(Context context) {
@@ -32,30 +30,15 @@ final class ThemeJoystickLighting {
     }
 
     static void setBrightnessPercent(Context context, int brightnessPercent) {
-        Context appContext = context.getApplicationContext();
-        int normalized = normalizeBrightnessPercent(brightnessPercent);
-        appContext.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
-                .edit().putInt(KEY_BRIGHTNESS_PERCENT, normalized).apply();
-        syncIfEnabled(appContext);
+        // Short-circuited for AYANEO Pocket DS (no Thor joystick LED hardware).
     }
 
     static void setEnabled(Context context, boolean enabled) {
-        Context appContext = context.getApplicationContext();
-        appContext.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
-                .edit().putBoolean(KEY_MATCH_THEME, enabled).apply();
-        if (enabled) {
-            syncIfEnabled(appContext);
-        } else {
-            ADAPTER.turnOff();
-        }
+        // Short-circuited for AYANEO Pocket DS (no Thor joystick LED hardware).
     }
 
     static void syncIfEnabled(Context context) {
-        if (!isEnabled(context)) {
-            return;
-        }
-        ADAPTER.applyThemeColor(scaleHardwareColor(
-                HeimdallUi.hardwareAccent(context), getBrightnessPercent(context)));
+        // Short-circuited for AYANEO Pocket DS (no Thor joystick LED hardware).
     }
 
     static int normalizeBrightnessPercent(int brightnessPercent) {

@@ -99,13 +99,13 @@ public final class ShizukuNativeUserService extends Binder {
     public synchronized String injectMappedTouchEvent(int displayId, int action, int x, int y,
             int width, int height, int rotation) {
         return injectTouchEventInternal(displayId, action, x, y, width, height,
-                rotation, true);
+                rotation, false);
     }
 
     public synchronized String injectPortalTouchEvent(int displayId, int action, int x, int y,
             int width, int height, int rotation) {
         String result = injectTouchEventInternal(displayId, action, x, y, width, height,
-                rotation, true);
+                rotation, false);
         if (!"ok".equals(result)
                 || action == MotionEvent.ACTION_UP || action == MotionEvent.ACTION_CANCEL) {
             clearPortalTouchLeaseLocked();
@@ -135,9 +135,6 @@ public final class ShizukuNativeUserService extends Binder {
                         return nativeResult;
                     }
                 }
-                if (requireThorMappedDevice) {
-                    return THOR_TOUCH_UNSUPPORTED;
-                }
                 touchSessionActive = true;
                 return injectLegacyTouchEvent(displayId, action, x, y);
             }
@@ -156,10 +153,6 @@ public final class ShizukuNativeUserService extends Binder {
                     }
                 }
                 return result;
-            }
-            if (requireThorMappedDevice) {
-                touchSessionActive = false;
-                return THOR_TOUCH_UNSUPPORTED;
             }
             String result = injectLegacyTouchEvent(displayId, action, x, y);
             if (action == MotionEvent.ACTION_UP || action == MotionEvent.ACTION_CANCEL) {

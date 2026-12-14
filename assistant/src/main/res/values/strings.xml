@@ -8,11 +8,11 @@
     <string name="touch_virtual_mouse_full_gesture_area">Full gesture area</string>
     <string name="touch_virtual_mouse_full_gesture_area_help">Hides the lower left/right buttons and uses the entire Touchpad for movement and gestures.</string>
     <string name="touch_virtual_mouse_help">Tap with one finger for left click; tap twice for double-click; double-tap and drag to hold left; tap with two fingers for right click; swipe vertically with two fingers to scroll. The upper client must keep focus and support relative mouse input.</string>
-    <string name="virtual_mouse_unavailable">Start Thor Direct or authorize Shizuku before using Virtual Mouse.</string>
-    <string name="virtual_keyboard_unavailable">Start Thor Direct or authorize Shizuku before using keyboard mapping.</string>
+    <string name="virtual_mouse_unavailable">Start and authorize Shizuku before using Virtual Mouse.</string>
+    <string name="virtual_keyboard_unavailable">Start and authorize Shizuku before using keyboard mapping.</string>
     <string name="virtual_mouse_entry_hint">One finger to move \u00b7 Two fingers to scroll</string>
     <string name="virtual_mouse_movement_only_entry_hint">Movement only \u00b7 Mouse buttons and wheel are off</string>
-    <string name="app_name">Heimdall</string>
+    <string name="app_name">Heimdall PocketDS</string>
     <string name="startup_readiness_brand">HEIMDALL</string>
     <string name="startup_readiness_title">Getting controls ready</string>
     <string name="startup_readiness_checking">Checking services and controls</string>
@@ -62,7 +62,7 @@
     <string name="settings_category_getting_started">Setup</string>
     <string name="settings_category_profile_center">Profiles</string>
     <string name="settings_summary_getting_started">Review the setup checklist.</string>
-    <string name="accessibility_service_name">Heimdall Input Bridge</string>
+    <string name="accessibility_service_name">Heimdall PocketDS Basic Touch</string>
     <string name="accessibility_service_description">Allow Heimdall to run configured tap, swipe, and controller macros.</string>
     <string name="settings_language">Language</string>
     <string name="settings_language_help">Choose Heimdall’s language. Changes apply now.</string>
@@ -175,7 +175,8 @@
     <string name="quick_media_permission_title">Enable media controls</string>
     <string name="quick_media_restricted_title">Allow restricted settings</string>
     <string name="quick_media_permission_explain">To find the current player, Heimdall needs Android notification access. It does not read notification content. Try enabling Heimdall on the system page; if Android blocks it, return here to continue.</string>
-    <string name="quick_media_restricted_step">After Android shows Restricted settings, long-press Heimdall on the upper-screen launcher and open App info. Choose top-right menu &gt; Allow restricted settings. This option may appear only after the first blocked attempt. Return to the lower screen and tap Retry access.</string>
+    <string name="quick_media_restricted_step">If Android shows Restricted settings, tap Open App info below, open the top-right menu &gt; Allow restricted settings (this option appears after the first blocked attempt), then return and tap Retry access.</string>
+    <string name="quick_media_open_app_info">Open App info</string>
     <string name="quick_media_retry_access">Retry access</string>
     <string name="quick_media_settings_unavailable">Cannot open system settings. Find Heimdall under Notification access in Android Settings.</string>
     <string name="quick_media_open_settings">Open media access</string>

@@ -144,8 +144,14 @@ public final class InputBridge {
             return false;
         }
         SharedPreferences prefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE);
-        if (prefs.contains(KEY_ADVANCED_CONTROLS_ENABLED)) {
-            return prefs.getBoolean(KEY_ADVANCED_CONTROLS_ENABLED, false);
+        if (ShizukuNativeController.isPermissionGranted()) {
+            if (!prefs.getBoolean(KEY_ADVANCED_CONTROLS_ENABLED, false)) {
+                prefs.edit().putBoolean(KEY_ADVANCED_CONTROLS_ENABLED, true).apply();
+            }
+            return true;
+        }
+        if (prefs.getBoolean(KEY_ADVANCED_CONTROLS_ENABLED, false)) {
+            return true;
         }
         boolean selectedShizuku = BACKEND_SHIZUKU.equals(
                 prefs.getString(KEY_SELECTED_BACKEND, BACKEND_ACCESSIBILITY));
@@ -153,12 +159,7 @@ public final class InputBridge {
             prefs.edit().putBoolean(KEY_ADVANCED_CONTROLS_ENABLED, true).apply();
             return true;
         }
-        if (!ShizukuNativeController.isBinderAlive()) {
-            return false;
-        }
-        boolean authorized = ShizukuNativeController.isPermissionGranted();
-        prefs.edit().putBoolean(KEY_ADVANCED_CONTROLS_ENABLED, authorized).apply();
-        return authorized;
+        return false;
     }
 
     static boolean enableAdvancedControls(Context context) {
@@ -242,8 +243,13 @@ public final class InputBridge {
             return MacroDispatchResult.REJECTED;
         }
         if (enhancedTouchMode) {
-            if (!ThorDirectController.isReady(context)
-                    && !advancedControlsEnabled(context)) {
+            boolean shizukuAvailable = ThorDirectController.isReady(context)
+                    || (advancedControlsEnabled(context) && ShizukuNativeController.isReady());
+            if (!shizukuAvailable) {
+                if (macro != null && !hasGamepadSteps(macro) && ACCESSIBILITY_BACKEND.isReady()) {
+                    return dispatchMacro(context, macro, ACCESSIBILITY_BACKEND, false,
+                            false, callback);
+                }
                 callback.onError(context.getString(
                         R.string.controller_enhancement_unavailable));
                 return MacroDispatchResult.REJECTED;
@@ -508,12 +514,17 @@ public final class InputBridge {
         SHIZUKU_BACKEND.cancelNativeTouchDrag(context);
     }
 
-    enum MappedTouchRoute { THOR_DIRECT, SHIZUKU, UNAVAILABLE }
+    enum MappedTouchRoute { THOR_DIRECT, SHIZUKU, ACCESSIBILITY, UNAVAILABLE }
+
+    private static volatile boolean activePortalTouchUsesAccessibility;
 
     static MappedTouchRoute mappedTouchRoute(Context context) {
         if (ThorDirectController.isReady(context)) return MappedTouchRoute.THOR_DIRECT;
         if (advancedControlsReady(context) && ShizukuNativeController.isServiceBound()) {
             return MappedTouchRoute.SHIZUKU;
+        }
+        if (ThorAccessibilityService.isReady()) {
+            return MappedTouchRoute.ACCESSIBILITY;
         }
         return MappedTouchRoute.UNAVAILABLE;
     }
@@ -554,19 +565,53 @@ public final class InputBridge {
 
     static boolean startPortalTouch(Context context, int width, int height,
             float x, float y, Callback callback) {
-        return SHIZUKU_BACKEND.startPortalTouch(
-                context, width, height, x, y, callback);
+        MappedTouchRoute route = mappedTouchRoute(context);
+        if (route == MappedTouchRoute.THOR_DIRECT || route == MappedTouchRoute.SHIZUKU) {
+            activePortalTouchUsesAccessibility = false;
+            return SHIZUKU_BACKEND.startPortalTouch(
+                    context, width, height, x, y, callback);
+        }
+        if (route == MappedTouchRoute.ACCESSIBILITY) {
+            ThorAccessibilityService service = ThorAccessibilityService.getInstance();
+            if (service == null) {
+                activePortalTouchUsesAccessibility = false;
+                return false;
+            }
+            boolean started = service.startPortalTouch(
+                    android.view.Display.DEFAULT_DISPLAY, width, height, x, y, callback);
+            activePortalTouchUsesAccessibility = started;
+            return started;
+        }
+        activePortalTouchUsesAccessibility = false;
+        return false;
     }
 
     static boolean movePortalTouch(Context context, float x, float y) {
+        if (activePortalTouchUsesAccessibility) {
+            ThorAccessibilityService service = ThorAccessibilityService.getInstance();
+            return service != null && service.movePortalTouch(x, y);
+        }
         return SHIZUKU_BACKEND.movePortalTouch(context, x, y);
     }
 
     static boolean endPortalTouch(Context context, float x, float y) {
+        if (activePortalTouchUsesAccessibility) {
+            activePortalTouchUsesAccessibility = false;
+            ThorAccessibilityService service = ThorAccessibilityService.getInstance();
+            return service != null && service.endPortalTouch(x, y);
+        }
         return SHIZUKU_BACKEND.endPortalTouch(context, x, y);
     }
 
     static void cancelPortalTouch(Context context) {
+        if (activePortalTouchUsesAccessibility) {
+            activePortalTouchUsesAccessibility = false;
+            ThorAccessibilityService service = ThorAccessibilityService.getInstance();
+            if (service != null) {
+                service.cancelPortalTouch();
+            }
+            return;
+        }
         SHIZUKU_BACKEND.cancelPortalTouch(context);
     }
 
@@ -678,6 +723,18 @@ public final class InputBridge {
                     frame -> UinputNativeProbe.emitEvdevCombo(path, frame, 90));
         }
         return UinputNativeProbe.emitEvdevCombo(path, sequence, 90);
+    }
+
+    private static boolean hasGamepadSteps(Macro macro) {
+        if (macro == null || macro.steps == null) {
+            return false;
+        }
+        for (MacroStep step : macro.steps) {
+            if (step != null && MacroStep.TYPE_GAMEPAD.equals(step.type)) {
+                return true;
+            }
+        }
+        return false;
     }
 
     private static boolean controllerMacroAllowed(Context context, Macro macro,

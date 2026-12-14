@@ -331,6 +331,7 @@ final class UpperScreenMagnifierView extends FrameLayout
         super.onSizeChanged(width, height, oldWidth, oldHeight);
         viewport.invalidateOutline();
         applyCropTransform();
+        post(this::applyCropTransform);
     }
 
     @Override
@@ -481,10 +482,19 @@ final class UpperScreenMagnifierView extends FrameLayout
         float centerY = (regionTop + regionBottom) * 0.5f * sourceHeight;
         float cropWidth = Math.max(2f, (regionRight - regionLeft) * sourceWidth);
         float cropHeight = Math.max(2f, (regionBottom - regionTop) * sourceHeight);
-        float aspect = circular ? 1f
-                : clamp(portalSpec == null
-                        ? UpperScreenProjectionService.targetAspectRatio()
-                        : portalSpec.aspect, 0.2f, 5f);
+        boolean fitMode = !circular && WidgetLayout.MAGNIFIER_SCALE_FIT.equals(
+                WidgetLayout.normalizeMagnifierScaleMode(
+                        item == null ? null : item.magnifierScaleMode));
+        float aspect;
+        if (circular) {
+            aspect = 1f;
+        } else if (fitMode) {
+            aspect = clamp(portalSpec == null
+                    ? UpperScreenProjectionService.targetAspectRatio()
+                    : portalSpec.aspect, 0.2f, 5f);
+        } else {
+            aspect = clamp((float) width / (float) height, 0.2f, 5f);
+        }
         if (cropWidth / cropHeight > aspect) {
             cropWidth = cropHeight * aspect;
         } else {
@@ -502,6 +512,7 @@ final class UpperScreenMagnifierView extends FrameLayout
         float left = clamp(centerX - cropWidth / 2f, 0f, sourceWidth - cropWidth);
         float top = clamp(centerY - cropHeight / 2f, 0f, sourceHeight - cropHeight);
         sourceViewport.setSourceSize(sourceWidth, sourceHeight);
+        sourceViewport.setScaleMode(fitMode);
         sourceViewport.setCrop(left, top, cropWidth, cropHeight);
     }
 
@@ -669,6 +680,14 @@ final class UpperScreenMagnifierView extends FrameLayout
             float viewportWidth, float viewportHeight,
             float cropLeft, float cropTop, float cropWidth, float cropHeight,
             int sourceWidth, int sourceHeight, float[] out) {
+        return mapRenderedPointToSource(viewX, viewY, viewportWidth, viewportHeight,
+                cropLeft, cropTop, cropWidth, cropHeight, sourceWidth, sourceHeight, false, out);
+    }
+
+    static boolean mapRenderedPointToSource(float viewX, float viewY,
+            float viewportWidth, float viewportHeight,
+            float cropLeft, float cropTop, float cropWidth, float cropHeight,
+            int sourceWidth, int sourceHeight, boolean fitMode, float[] out) {
         if (out == null || out.length < 2 || viewportWidth <= 0f || viewportHeight <= 0f
                 || cropWidth <= 0f || cropHeight <= 0f
                 || sourceWidth <= 0 || sourceHeight <= 0) {
@@ -676,10 +695,17 @@ final class UpperScreenMagnifierView extends FrameLayout
         }
         float scaleX = viewportWidth / cropWidth;
         float scaleY = viewportHeight / cropHeight;
-        float clampedX = clamp(viewX, 0f, viewportWidth);
-        float clampedY = clamp(viewY, 0f, viewportHeight);
-        out[0] = clamp(cropLeft + clampedX / scaleX, 0f, sourceWidth - 1f);
-        out[1] = clamp(cropTop + clampedY / scaleY, 0f, sourceHeight - 1f);
+        float scale = fitMode ? Math.min(scaleX, scaleY) : Math.max(scaleX, scaleY);
+        float offsetX = (viewportWidth - cropWidth * scale) * 0.5f;
+        float offsetY = (viewportHeight - cropHeight * scale) * 0.5f;
+        float contentLeft = Math.max(0f, offsetX);
+        float contentTop = Math.max(0f, offsetY);
+        float contentRight = Math.min(viewportWidth, offsetX + cropWidth * scale);
+        float contentBottom = Math.min(viewportHeight, offsetY + cropHeight * scale);
+        float clampedX = clamp(viewX, contentLeft, contentRight);
+        float clampedY = clamp(viewY, contentTop, contentBottom);
+        out[0] = clamp(cropLeft + (clampedX - offsetX) / scale, 0f, sourceWidth - 1f);
+        out[1] = clamp(cropTop + (clampedY - offsetY) / scale, 0f, sourceHeight - 1f);
         return true;
     }
 
@@ -862,6 +888,7 @@ final class UpperScreenMagnifierView extends FrameLayout
         private float cropTop;
         private float cropWidth = 1f;
         private float cropHeight = 1f;
+        private boolean fitMode;
 
         SourceSurfaceViewport(Context context) {
             super(context);
@@ -872,6 +899,14 @@ final class UpperScreenMagnifierView extends FrameLayout
 
         TextureView textureView() {
             return textureView;
+        }
+
+        void setScaleMode(boolean fitMode) {
+            if (this.fitMode == fitMode) {
+                return;
+            }
+            this.fitMode = fitMode;
+            invalidate();
         }
 
         void setSourceSize(int width, int height) {
@@ -897,7 +932,7 @@ final class UpperScreenMagnifierView extends FrameLayout
             return UpperScreenMagnifierView.mapRenderedPointToSource(
                     x, y, getWidth(), getHeight(),
                     cropLeft, cropTop, cropWidth, cropHeight,
-                    sourceWidth, sourceHeight, out);
+                    sourceWidth, sourceHeight, fitMode, out);
         }
 
         @Override
@@ -932,12 +967,21 @@ final class UpperScreenMagnifierView extends FrameLayout
             if (getWidth() <= 0 || getHeight() <= 0 || textureView.getVisibility() != VISIBLE) {
                 return;
             }
-            float scaleX = getWidth() / cropWidth;
-            float scaleY = getHeight() / cropHeight;
+            float viewportWidth = getWidth();
+            float viewportHeight = getHeight();
+            float scaleX = viewportWidth / cropWidth;
+            float scaleY = viewportHeight / cropHeight;
+            float scale = fitMode ? Math.min(scaleX, scaleY) : Math.max(scaleX, scaleY);
+            float offsetX = (viewportWidth - cropWidth * scale) * 0.5f;
+            float offsetY = (viewportHeight - cropHeight * scale) * 0.5f;
+            float clipLeft = Math.max(0f, offsetX);
+            float clipTop = Math.max(0f, offsetY);
+            float clipRight = Math.min(viewportWidth, offsetX + cropWidth * scale);
+            float clipBottom = Math.min(viewportHeight, offsetY + cropHeight * scale);
             int save = canvas.save();
-            canvas.clipRect(0f, 0f, getWidth(), getHeight());
-            canvas.translate(-cropLeft * scaleX, -cropTop * scaleY);
-            canvas.scale(scaleX, scaleY);
+            canvas.clipRect(clipLeft, clipTop, clipRight, clipBottom);
+            canvas.translate(offsetX - cropLeft * scale, offsetY - cropTop * scale);
+            canvas.scale(scale, scale);
             drawChild(canvas, textureView, getDrawingTime());
             canvas.restoreToCount(save);
         }

@@ -168,6 +168,11 @@ std::string emit_thor_mapped_touch(int action, int logical_x, int logical_y,
     std::lock_guard<std::mutex> guard(thor_touch_lock);
     if (action == 0) {  // MotionEvent.ACTION_DOWN
         close_thor_touch_locked();
+        // Fast-path skip on non-Thor devices (e.g. AYANEO Pocket DS) without /dev/rstouch
+        // so callers smoothly fall back to standard legacy touch injection.
+        if (access(kThorTouchNode, R_OK | W_OK) != 0) {
+            return kThorTouchUnsupported;
+        }
         int raw_width = 0;
         int raw_height = 0;
         if (logical_width <= 0 || logical_height <= 0

@@ -52,6 +52,19 @@ public final class ThorAccessibilityService extends AccessibilityService {
     private float touchpadY;
     private float pendingTouchpadDx;
     private float pendingTouchpadDy;
+    private GestureDescription.StrokeDescription activePortalStroke;
+    private InputBridge.Callback activePortalCallback;
+    private boolean portalTouchActive;
+    private boolean portalTouchDispatching;
+    private boolean portalTouchFinishRequested;
+    private int portalDisplayId = Display.DEFAULT_DISPLAY;
+    private int portalWidth;
+    private int portalHeight;
+    private float portalCurrentX;
+    private float portalCurrentY;
+    private float portalPendingX;
+    private float portalPendingY;
+    private boolean portalHasPendingMove;
     private int macroGeneration;
     private InputBridge.Callback activeMacroCallback;
     private Thread activeMacroGamepadThread;
@@ -741,6 +754,155 @@ public final class ThorAccessibilityService extends AccessibilityService {
         touchpadFinishRequested = false;
         pendingTouchpadDx = 0f;
         pendingTouchpadDy = 0f;
+    }
+
+    public boolean startPortalTouch(int displayId, int width, int height,
+            float x, float y, InputBridge.Callback callback) {
+        if (width <= 0 || height <= 0 || Build.VERSION.SDK_INT < Build.VERSION_CODES.O) {
+            return false;
+        }
+        if (displayId != Display.DEFAULT_DISPLAY && Build.VERSION.SDK_INT < Build.VERSION_CODES.R) {
+            return false;
+        }
+        resetPortalTouchGesture();
+        portalDisplayId = displayId;
+        portalWidth = width;
+        portalHeight = height;
+        portalCurrentX = clamp(x, 1f, width - 1f);
+        portalCurrentY = clamp(y, 1f, height - 1f);
+        portalPendingX = portalCurrentX;
+        portalPendingY = portalCurrentY;
+        portalHasPendingMove = false;
+        activePortalCallback = callback;
+        portalTouchActive = true;
+        portalTouchDispatching = false;
+        portalTouchFinishRequested = false;
+        return dispatchNextPortalStroke(false);
+    }
+
+    public boolean movePortalTouch(float x, float y) {
+        if (!portalTouchActive || portalWidth <= 0 || portalHeight <= 0) {
+            return false;
+        }
+        portalPendingX = clamp(x, 1f, portalWidth - 1f);
+        portalPendingY = clamp(y, 1f, portalHeight - 1f);
+        portalHasPendingMove = true;
+        if (!portalTouchDispatching) {
+            return dispatchNextPortalStroke(false);
+        }
+        return true;
+    }
+
+    public boolean endPortalTouch(float x, float y) {
+        if (!portalTouchActive) {
+            return false;
+        }
+        if (portalWidth > 0 && portalHeight > 0) {
+            portalPendingX = clamp(x, 1f, portalWidth - 1f);
+            portalPendingY = clamp(y, 1f, portalHeight - 1f);
+            portalHasPendingMove = true;
+        }
+        portalTouchFinishRequested = true;
+        if (!portalTouchDispatching) {
+            return dispatchNextPortalStroke(true);
+        }
+        return true;
+    }
+
+    public void cancelPortalTouch() {
+        if (!portalTouchActive) {
+            return;
+        }
+        portalTouchFinishRequested = true;
+        portalHasPendingMove = false;
+        if (!portalTouchDispatching) {
+            if (activePortalStroke != null) {
+                dispatchNextPortalStroke(true);
+            } else {
+                resetPortalTouchGesture();
+            }
+        }
+    }
+
+    private boolean dispatchNextPortalStroke(boolean finishNow) {
+        if (!portalTouchActive || Build.VERSION.SDK_INT < Build.VERSION_CODES.O) {
+            resetPortalTouchGesture();
+            return false;
+        }
+        boolean willContinue = !(finishNow || portalTouchFinishRequested);
+        float startX = portalCurrentX;
+        float startY = portalCurrentY;
+        float endX = portalHasPendingMove ? portalPendingX : startX;
+        float endY = portalHasPendingMove ? portalPendingY : startY;
+        portalHasPendingMove = false;
+
+        Path path = new Path();
+        path.moveTo(startX, startY);
+        path.lineTo(endX, endY);
+
+        long duration = 16L;
+        GestureDescription.StrokeDescription stroke;
+        if (activePortalStroke == null) {
+            stroke = new GestureDescription.StrokeDescription(path, 0, duration, willContinue);
+        } else {
+            stroke = activePortalStroke.continueStroke(path, 0, duration, willContinue);
+        }
+
+        GestureDescription.Builder builder = new GestureDescription.Builder().addStroke(stroke);
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+            builder.setDisplayId(portalDisplayId);
+        }
+
+        portalTouchDispatching = true;
+        boolean accepted = dispatchGesture(builder.build(), new GestureResultCallback() {
+            @Override
+            public void onCompleted(GestureDescription gestureDescription) {
+                portalCurrentX = endX;
+                portalCurrentY = endY;
+                activePortalStroke = willContinue ? stroke : null;
+                portalTouchDispatching = false;
+                if (!willContinue) {
+                    resetPortalTouchGesture();
+                    return;
+                }
+                if (!portalTouchActive) {
+                    return;
+                }
+                if (portalTouchFinishRequested) {
+                    dispatchNextPortalStroke(true);
+                } else if (portalHasPendingMove) {
+                    dispatchNextPortalStroke(false);
+                }
+            }
+
+            @Override
+            public void onCancelled(GestureDescription gestureDescription) {
+                InputBridge.Callback callback = activePortalCallback;
+                resetPortalTouchGesture();
+                if (callback != null) {
+                    callback.onGestureCancelled();
+                }
+            }
+        }, handler);
+
+        if (!accepted) {
+            InputBridge.Callback callback = activePortalCallback;
+            resetPortalTouchGesture();
+            if (callback != null) {
+                callback.onError(getString(R.string.touchpad_status_gesture_submit_failed));
+            }
+            return false;
+        }
+        return true;
+    }
+
+    private void resetPortalTouchGesture() {
+        activePortalStroke = null;
+        activePortalCallback = null;
+        portalTouchActive = false;
+        portalTouchDispatching = false;
+        portalTouchFinishRequested = false;
+        portalHasPendingMove = false;
     }
 
     private void runStep(Macro macro, InputBridge.Callback callback,

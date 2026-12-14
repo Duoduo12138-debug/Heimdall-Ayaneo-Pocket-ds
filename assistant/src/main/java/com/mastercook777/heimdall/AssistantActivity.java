@@ -919,6 +919,11 @@ public class AssistantActivity extends Activity {
         if (touchPadView != null) {
             touchPadView.requestAdvancedInputPreparation();
         }
+        ShizukuNativeController.registerBinderReceivedListener(this);
+        if (ShizukuNativeController.isPermissionGranted()) {
+            InputBridge.advancedControlsEnabled(this);
+            ShizukuNativeController.requestServiceBinding(this);
+        }
         uiHandler.post(this::refreshConnectionCapabilitySurfaces);
     }
 
@@ -1648,7 +1653,7 @@ public class AssistantActivity extends Activity {
         }
         if (reportError && !virtualMouseErrorShown) {
             virtualMouseErrorShown = true;
-            showErrorAction(getString(R.string.virtual_mouse_unavailable));
+            promptShizukuForAdvancedFeature(getString(R.string.virtual_mouse_unavailable));
         }
     }
 
@@ -1701,7 +1706,8 @@ public class AssistantActivity extends Activity {
                     }
                     if (!keyboardInputErrorShown) {
                         keyboardInputErrorShown = true;
-                        showErrorAction(getString(R.string.virtual_keyboard_unavailable));
+                        promptShizukuForAdvancedFeature(
+                                getString(R.string.virtual_keyboard_unavailable));
                     }
                 }
             });
@@ -2732,7 +2738,9 @@ public class AssistantActivity extends Activity {
             } else {
                 actions = new QuickActionGridView(this);
             }
-            root.addView(actions, config.mediaControls || config.linkedBrightness
+            boolean showLinkedBrightness = config.linkedBrightness
+                    && ThorDirectController.isSupported();
+            root.addView(actions, config.mediaControls || showLinkedBrightness
                     ? new LinearLayout.LayoutParams(-1, dp(44))
                     : new LinearLayout.LayoutParams(-1, 0, 1));
         }
@@ -2777,7 +2785,9 @@ public class AssistantActivity extends Activity {
             addQuickMediaSection(root, item, config);
         }
 
-        if (config.linkedBrightness) {
+        boolean showLinkedBrightness = config.linkedBrightness
+                && ThorDirectController.isSupported();
+        if (showLinkedBrightness) {
             if (renderedActions > 0 || config.mediaControls) {
                 addQuickActionSectionDivider(root,
                         config.mediaControls ? fourColumnLayout ? 2 : 4 : 0);
@@ -2786,10 +2796,10 @@ public class AssistantActivity extends Activity {
         }
 
         if (config.mediaVolume) {
-            if (renderedActions > 0 || config.mediaControls || config.linkedBrightness) {
+            if (renderedActions > 0 || config.mediaControls || showLinkedBrightness) {
                 addQuickActionSectionDivider(root,
-                        config.mediaControls && !config.linkedBrightness ? 6
-                                : config.linkedBrightness ? fourColumnLayout ? 2 : 4 : 0);
+                        config.mediaControls && !showLinkedBrightness ? 6
+                                : showLinkedBrightness ? fourColumnLayout ? 2 : 4 : 0);
             } else {
                 root.setGravity(Gravity.CENTER_VERTICAL);
             }
@@ -3316,7 +3326,8 @@ public class AssistantActivity extends Activity {
         if (returnStep == MEDIA_PERMISSION_RETURN_ACCESS) {
             showSettingsDecisionPanel(getString(R.string.quick_media_restricted_title),
                     getString(R.string.quick_media_restricted_step),
-                    null, null,
+                    getString(R.string.quick_media_open_app_info),
+                    this::openAppDetailsSettings,
                     getString(R.string.quick_media_retry_access),
                     this::openQuickMediaAccessSettings);
         } else {
@@ -3325,6 +3336,16 @@ public class AssistantActivity extends Activity {
                     null, null,
                     getString(R.string.quick_media_open_settings),
                     this::openQuickMediaAccessSettings);
+        }
+    }
+
+    private void openAppDetailsSettings() {
+        Intent intent = new Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
+                Uri.fromParts("package", getPackageName(), null));
+        try {
+            startActivity(intent);
+        } catch (ActivityNotFoundException | SecurityException ignored) {
+            showErrorAction(getString(R.string.quick_media_settings_unavailable));
         }
     }
 
@@ -3572,16 +3593,21 @@ public class AssistantActivity extends Activity {
         controls.addView(mediaVolume, new LinearLayout.LayoutParams(-1, dp(42)));
 
         CheckBox linkedBrightness = new CheckBox(this);
-        linkedBrightness.setText(R.string.quick_actions_linked_brightness_enabled);
-        linkedBrightness.setChecked(draft.linkedBrightness);
-        linkedBrightness.setEnabled(ThorDirectController.isSupported());
-        linkedBrightness.setTextSize(12);
-        styleCheckBox(linkedBrightness);
-        linkedBrightness.setOnCheckedChangeListener((buttonView, checked) -> {
-            draft.linkedBrightness = checked;
-            refreshSizeHint.run();
-        });
-        controls.addView(linkedBrightness, new LinearLayout.LayoutParams(-1, dp(42)));
+        if (ThorDirectController.isSupported()) {
+            linkedBrightness.setText(R.string.quick_actions_linked_brightness_enabled);
+            linkedBrightness.setChecked(draft.linkedBrightness);
+            linkedBrightness.setEnabled(true);
+            linkedBrightness.setTextSize(12);
+            styleCheckBox(linkedBrightness);
+            linkedBrightness.setOnCheckedChangeListener((buttonView, checked) -> {
+                draft.linkedBrightness = checked;
+                refreshSizeHint.run();
+            });
+            controls.addView(linkedBrightness, new LinearLayout.LayoutParams(-1, dp(42)));
+        } else {
+            draft.linkedBrightness = false;
+            linkedBrightness.setChecked(false);
+        }
 
         View footerDivider = new View(this);
         footerDivider.setBackgroundColor(
@@ -7005,64 +7031,66 @@ public class AssistantActivity extends Activity {
         }
         addSettingsHelp(content, getString(R.string.settings_theme_help));
 
-        CheckBox joystickLighting = new CheckBox(this);
-        joystickLighting.setText(getString(R.string.settings_match_joystick_lighting));
-        joystickLighting.setTextSize(12);
-        joystickLighting.setChecked(ThemeJoystickLighting.isEnabled(this));
-        styleCheckBox(joystickLighting);
-        content.addView(joystickLighting, new LinearLayout.LayoutParams(-1, dp(42)));
-        addSettingsHelp(content,
-                getString(R.string.settings_match_joystick_lighting_help));
+        if (ThorDirectController.isSupported()) {
+            CheckBox joystickLighting = new CheckBox(this);
+            joystickLighting.setText(getString(R.string.settings_match_joystick_lighting));
+            joystickLighting.setTextSize(12);
+            joystickLighting.setChecked(ThemeJoystickLighting.isEnabled(this));
+            styleCheckBox(joystickLighting);
+            content.addView(joystickLighting, new LinearLayout.LayoutParams(-1, dp(42)));
+            addSettingsHelp(content,
+                    getString(R.string.settings_match_joystick_lighting_help));
 
-        LinearLayout brightnessLabelRow = new LinearLayout(this);
-        brightnessLabelRow.setOrientation(LinearLayout.HORIZONTAL);
-        brightnessLabelRow.setGravity(Gravity.CENTER_VERTICAL);
-        TextView brightnessTitle = text(
-                getString(R.string.settings_joystick_lighting_brightness), 12, MUTED, true);
-        brightnessLabelRow.addView(brightnessTitle,
-                new LinearLayout.LayoutParams(0, -1, 1));
-        TextView brightnessValue = text("", 12, MUTED, true);
-        brightnessValue.setGravity(Gravity.CENTER_VERTICAL | Gravity.END);
-        brightnessLabelRow.addView(brightnessValue,
-                new LinearLayout.LayoutParams(dp(72), -1));
-        content.addView(brightnessLabelRow, new LinearLayout.LayoutParams(-1, dp(28)));
+            LinearLayout brightnessLabelRow = new LinearLayout(this);
+            brightnessLabelRow.setOrientation(LinearLayout.HORIZONTAL);
+            brightnessLabelRow.setGravity(Gravity.CENTER_VERTICAL);
+            TextView brightnessTitle = text(
+                    getString(R.string.settings_joystick_lighting_brightness), 12, MUTED, true);
+            brightnessLabelRow.addView(brightnessTitle,
+                    new LinearLayout.LayoutParams(0, -1, 1));
+            TextView brightnessValue = text("", 12, MUTED, true);
+            brightnessValue.setGravity(Gravity.CENTER_VERTICAL | Gravity.END);
+            brightnessLabelRow.addView(brightnessValue,
+                    new LinearLayout.LayoutParams(dp(72), -1));
+            content.addView(brightnessLabelRow, new LinearLayout.LayoutParams(-1, dp(28)));
 
-        SeekBar brightnessBar = new SeekBar(this);
-        brightnessBar.setMax((ThemeJoystickLighting.MAX_BRIGHTNESS_PERCENT
-                - ThemeJoystickLighting.MIN_BRIGHTNESS_PERCENT)
-                / ThemeJoystickLighting.BRIGHTNESS_STEP_PERCENT);
-        brightnessBar.setProgress((ThemeJoystickLighting.getBrightnessPercent(this)
-                - ThemeJoystickLighting.MIN_BRIGHTNESS_PERCENT)
-                / ThemeJoystickLighting.BRIGHTNESS_STEP_PERCENT);
-        styleSettingsSeekBar(brightnessBar);
-        brightnessBar.setOnSeekBarChangeListener(new SeekBar.OnSeekBarChangeListener() {
-            @Override
-            public void onProgressChanged(SeekBar seekBar, int progress, boolean fromUser) {
-                updateJoystickBrightnessLabel(seekBar, brightnessValue);
-            }
+            SeekBar brightnessBar = new SeekBar(this);
+            brightnessBar.setMax((ThemeJoystickLighting.MAX_BRIGHTNESS_PERCENT
+                    - ThemeJoystickLighting.MIN_BRIGHTNESS_PERCENT)
+                    / ThemeJoystickLighting.BRIGHTNESS_STEP_PERCENT);
+            brightnessBar.setProgress((ThemeJoystickLighting.getBrightnessPercent(this)
+                    - ThemeJoystickLighting.MIN_BRIGHTNESS_PERCENT)
+                    / ThemeJoystickLighting.BRIGHTNESS_STEP_PERCENT);
+            styleSettingsSeekBar(brightnessBar);
+            brightnessBar.setOnSeekBarChangeListener(new SeekBar.OnSeekBarChangeListener() {
+                @Override
+                public void onProgressChanged(SeekBar seekBar, int progress, boolean fromUser) {
+                    updateJoystickBrightnessLabel(seekBar, brightnessValue);
+                }
 
-            @Override
-            public void onStartTrackingTouch(SeekBar seekBar) {
-            }
+                @Override
+                public void onStartTrackingTouch(SeekBar seekBar) {
+                }
 
-            @Override
-            public void onStopTrackingTouch(SeekBar seekBar) {
-                ThemeJoystickLighting.setBrightnessPercent(
-                        AssistantActivity.this, joystickBrightnessPercent(seekBar));
-            }
-        });
-        updateJoystickBrightnessLabel(brightnessBar, brightnessValue);
-        content.addView(brightnessBar, new LinearLayout.LayoutParams(-1, dp(42)));
-        addSettingsHelp(content,
-                getString(R.string.settings_joystick_lighting_brightness_help));
+                @Override
+                public void onStopTrackingTouch(SeekBar seekBar) {
+                    ThemeJoystickLighting.setBrightnessPercent(
+                            AssistantActivity.this, joystickBrightnessPercent(seekBar));
+                }
+            });
+            updateJoystickBrightnessLabel(brightnessBar, brightnessValue);
+            content.addView(brightnessBar, new LinearLayout.LayoutParams(-1, dp(42)));
+            addSettingsHelp(content,
+                    getString(R.string.settings_joystick_lighting_brightness_help));
 
-        setJoystickBrightnessControlEnabled(brightnessBar, brightnessTitle,
-                brightnessValue, joystickLighting.isChecked());
-        joystickLighting.setOnCheckedChangeListener((button, checked) -> {
-            ThemeJoystickLighting.setEnabled(this, checked);
-            setJoystickBrightnessControlEnabled(
-                    brightnessBar, brightnessTitle, brightnessValue, checked);
-        });
+            setJoystickBrightnessControlEnabled(brightnessBar, brightnessTitle,
+                    brightnessValue, joystickLighting.isChecked());
+            joystickLighting.setOnCheckedChangeListener((button, checked) -> {
+                ThemeJoystickLighting.setEnabled(this, checked);
+                setJoystickBrightnessControlEnabled(
+                        brightnessBar, brightnessTitle, brightnessValue, checked);
+            });
+        }
 
         addSettingsLabel(content, getString(R.string.settings_language));
         LinearLayout languageRow = settingsActionRow(content);
@@ -7283,15 +7311,17 @@ public class AssistantActivity extends Activity {
                             : R.string.connection_accessibility_enable));
                     InputBridge.openAccessibilitySettings(this);
                 });
-        addConnectionCapabilityOption(content,
-                getString(R.string.thor_direct_title),
-                getString(R.string.thor_direct_summary),
-                getString(thorDirectStateLabel(directState)),
-                directReady,
-                getString(thorDirectActionLabel(directState)),
-                directState != ThorDirectController.State.STARTING
-                        && directState != ThorDirectController.State.UNSUPPORTED,
-                () -> handleThorDirectAction(directState));
+        if (ThorDirectController.isSupported()) {
+            addConnectionCapabilityOption(content,
+                    getString(R.string.thor_direct_title),
+                    getString(R.string.thor_direct_summary),
+                    getString(thorDirectStateLabel(directState)),
+                    directReady,
+                    getString(thorDirectActionLabel(directState)),
+                    directState != ThorDirectController.State.STARTING
+                            && directState != ThorDirectController.State.UNSUPPORTED,
+                    () -> handleThorDirectAction(directState));
+        }
         addConnectionCapabilityOption(content,
                 getString(ThorDirectController.isSupported()
                         ? R.string.connection_shizuku_fallback_title
@@ -7439,6 +7469,30 @@ public class AssistantActivity extends Activity {
             case READY:
             default:
                 openShizukuManager(R.string.connection_shizuku_opened);
+        }
+    }
+
+    private void promptShizukuForAdvancedFeature(String message) {
+        if (!ShizukuNativeController.isBinderAlive()) {
+            showSettingsDecisionPanel(
+                    getString(R.string.first_setup_advanced_controls_title),
+                    message,
+                    getString(R.string.common_cancel), null,
+                    getString(R.string.connection_open_shizuku),
+                    () -> openShizukuManager(R.string.connection_shizuku_opened));
+        } else if (!ShizukuNativeController.isPermissionGranted()) {
+            showSettingsDecisionPanel(
+                    getString(R.string.first_setup_advanced_controls_title),
+                    message,
+                    getString(R.string.common_cancel), null,
+                    getString(R.string.connection_authorize),
+                    () -> {
+                        if (!ShizukuNativeController.requestPermission()) {
+                            openShizukuManager(R.string.connection_shizuku_open_for_permission);
+                        }
+                    });
+        } else {
+            showErrorAction(message);
         }
     }
 

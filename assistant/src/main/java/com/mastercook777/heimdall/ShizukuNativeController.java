@@ -47,6 +47,17 @@ public final class ShizukuNativeController {
     private static final CopyOnWriteArraySet<PermissionResultListener>
             PERMISSION_RESULT_LISTENERS = new CopyOnWriteArraySet<>();
     private static boolean permissionResultListenerRegistered;
+    private static boolean binderReceivedListenerRegistered;
+    private static volatile Context autoBindAppContext;
+    private static final Shizuku.OnBinderReceivedListener SHIZUKU_BINDER_RECEIVED_LISTENER =
+            () -> {
+                Context appContext = autoBindAppContext;
+                if (appContext != null && isPermissionGranted()) {
+                    InputBridge.advancedControlsEnabled(appContext);
+                    requestServiceBinding(appContext);
+                }
+                notifyServiceStateChanged();
+            };
     private static final Shizuku.OnRequestPermissionResultListener
             SHIZUKU_PERMISSION_RESULT_LISTENER = (requestCode, grantResult) -> {
                 if (requestCode != REQUEST_CODE) {
@@ -113,6 +124,22 @@ public final class ShizukuNativeController {
 
     public static boolean isReady() {
         return isPermissionGranted();
+    }
+
+    static void registerBinderReceivedListener(Context context) {
+        if (context != null) {
+            autoBindAppContext = context.getApplicationContext();
+        }
+        synchronized (LOCK) {
+            if (binderReceivedListenerRegistered) {
+                return;
+            }
+            try {
+                Shizuku.addBinderReceivedListenerSticky(SHIZUKU_BINDER_RECEIVED_LISTENER);
+                binderReceivedListenerRegistered = true;
+            } catch (Throwable ignored) {
+            }
+        }
     }
 
     static void addPermissionResultListener(PermissionResultListener listener) {

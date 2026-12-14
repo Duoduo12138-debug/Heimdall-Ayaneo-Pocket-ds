@@ -29,11 +29,11 @@ final class ThorJoystickLedAdapter {
     private boolean writerScheduled;
 
     void applyThemeColor(int color) {
-        submitState(new PendingState(true, buildStaticColorPayload(color)));
+        // Short-circuited for AYANEO Pocket DS (no Thor sn3112l/sn3112r LED nodes).
     }
 
     void turnOff() {
-        submitState(new PendingState(false, null));
+        // Short-circuited for AYANEO Pocket DS (no Thor sn3112l/sn3112r LED nodes).
     }
 
     static String buildStaticColorPayload(int color) {
